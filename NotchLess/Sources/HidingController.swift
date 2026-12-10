@@ -31,7 +31,22 @@ final class HidingController: ObservableObject {
         "com.apple.TextInputMenuAgent", "com.apple.Siri", "com.apple.Spotlight",
         "com.apple.wifi.WiFiAgent", "com.apple.ScreenTimeAgent", "com.apple.AirPlayUIAgent",
         "com.apple.UserNotificationCenter", "com.apple.notificationcenterui", "com.apple.loginwindow",
+        "com.apple.campo", // Siri AI, la recherche de ⌘ Espace
     ]
+
+    /// Apps et services d'Apple, lancés ou non. Seules les apps lancées entraient dans la liste :
+    /// un service lancé à la demande (Siri AI pour ⌘ Espace…) restait bloqué jusqu'à la
+    /// mise à jour suivante, et la recherche ne s'ouvrait pas.
+    private static let systemApps: Set<String> = {
+        var ids = Set<String>()
+        let fm = FileManager.default
+        for dir in ["/System/Applications", "/System/Applications/Utilities", "/System/Library/CoreServices"] {
+            for name in (try? fm.contentsOfDirectory(atPath: dir)) ?? [] where name.hasSuffix(".app") {
+                if let id = Bundle(path: dir + "/" + name)?.bundleIdentifier { ids.insert(id) }
+            }
+        }
+        return ids
+    }()
 
     private let bridge = MenuBarAgentBridge()
     private let defaults = UserDefaults.standard
@@ -113,7 +128,7 @@ final class HidingController: ObservableObject {
         }
         let own = Bundle.main.bundleIdentifier ?? "fr.gfryptr.notchless"
         let running = NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier)
-        let allowed = Set(running).union(Self.alwaysAllowed).union([own]).subtracting(hidden)
+        let allowed = Set(running).union(Self.alwaysAllowed).union(Self.systemApps).union([own]).subtracting(hidden)
         bridge.restrict(allowing: allowed.sorted())
     }
 

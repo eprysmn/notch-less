@@ -31,9 +31,11 @@ final class MenuBarOrder: ObservableObject {
         for app in NSWorkspace.shared.runningApplications {
             guard let bundle = app.bundleIdentifier else { continue }
             let element = AXUIElementCreateApplication(app.processIdentifier)
+            // Une app figée bloquerait la lecture (jusqu'à 6 s par app) : on ne l'attend pas.
+            AXUIElementSetMessagingTimeout(element, 0.25)
             var bar: CFTypeRef?
             guard AXUIElementCopyAttributeValue(element, "AXExtrasMenuBar" as CFString, &bar) == .success,
-                  let barElement = bar else { continue }
+                  let barElement = bar, CFGetTypeID(barElement) == AXUIElementGetTypeID() else { continue }
             var children: CFTypeRef?
             guard AXUIElementCopyAttributeValue(barElement as! AXUIElement, kAXChildrenAttribute as CFString, &children) == .success,
                   let list = children as? [AXUIElement] else { continue }
@@ -89,7 +91,8 @@ final class MenuBarOrder: ObservableObject {
     private static func frame(of element: AXUIElement) -> CGRect? {
         var position: CFTypeRef?, size: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, kAXPositionAttribute as CFString, &position) == .success,
-              AXUIElementCopyAttributeValue(element, kAXSizeAttribute as CFString, &size) == .success else { return nil }
+              AXUIElementCopyAttributeValue(element, kAXSizeAttribute as CFString, &size) == .success,
+              let position, let size, CFGetTypeID(position) == AXValueGetTypeID(), CFGetTypeID(size) == AXValueGetTypeID() else { return nil }
         var p = CGPoint.zero, s = CGSize.zero
         AXValueGetValue(position as! AXValue, .cgPoint, &p)
         AXValueGetValue(size as! AXValue, .cgSize, &s)
